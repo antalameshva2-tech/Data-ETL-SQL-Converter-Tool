@@ -232,6 +232,12 @@ def _style(chart, height: int = 300):
     )
 
 
+def _alt_show(chart, **kw):
+    """Show an Altair chart with OUR theme colours only (never Streamlit's own light/dark colours)."""
+    kw.setdefault("use_container_width", True)
+    st.altair_chart(chart, theme=None, **kw)
+
+
 def render_dashboard(data: pd.DataFrame, preview_rows: int = 50):
     """Auto-built dashboard: KPI cards, insights, 4 charts, filters and a data table."""
     alt.data_transformers.disable_max_rows()
@@ -353,7 +359,7 @@ def render_dashboard(data: pd.DataFrame, preview_rows: int = 50):
                 y=alt.Y("value:Q", title=mtitle),
                 tooltip=[alt.Tooltip("period:T", title="Period"), alt.Tooltip("value:Q", title=mtitle, format=",.2f")],
             )
-            st.altair_chart(_style(ch), use_container_width=True)
+            _alt_show(_style(ch), use_container_width=True)
         else:
             st.info("This file has no date column, so there is no trend chart. Everything else works.")
     with right:
@@ -365,7 +371,7 @@ def render_dashboard(data: pd.DataFrame, preview_rows: int = 50):
                 x=alt.X("value:Q", title=mtitle),
                 tooltip=[alt.Tooltip("label:N", title=str(cat)), alt.Tooltip("value:Q", title=mtitle, format=",.2f")],
             )
-            st.altair_chart(_style(ch), use_container_width=True)
+            _alt_show(_style(ch), use_container_width=True)
         else:
             st.info("No text column with a small number of groups was found for this chart.")
 
@@ -387,7 +393,7 @@ def render_dashboard(data: pd.DataFrame, preview_rows: int = 50):
                     color=alt.Color("label:N", scale=alt.Scale(range=PALETTE), legend=alt.Legend(title=None, orient="bottom")),
                     tooltip=[alt.Tooltip("label:N", title=str(cat2)), alt.Tooltip("value:Q", title="total", format=",.2f")],
                 )
-                st.altair_chart(_style(ch, 320), use_container_width=True)
+                _alt_show(_style(ch, 320), use_container_width=True)
             else:
                 st.info("Nothing positive to show as a share.")
         else:
@@ -401,7 +407,7 @@ def render_dashboard(data: pd.DataFrame, preview_rows: int = 50):
                 y=alt.Y("count()", title="rows"),
                 tooltip=[alt.Tooltip("count()", title="rows")],
             )
-            st.altair_chart(_style(ch, 320), use_container_width=True)
+            _alt_show(_style(ch, 320), use_container_width=True)
         else:
             st.info("No numeric column found for a distribution chart.")
 
@@ -421,7 +427,7 @@ def render_dashboard(data: pd.DataFrame, preview_rows: int = 50):
                 color=alt.Color(f"{cat}:N", scale=alt.Scale(range=PALETTE), legend=None),
                 tooltip=[alt.Tooltip(f"{cat}:N"), alt.Tooltip(f"{metric}:Q", format=",.2f")]
             )
-            st.altair_chart(_style(box, 330), use_container_width=True)
+            _alt_show(_style(box, 330), use_container_width=True)
         else:
             st.info("Choose a category and numeric metric to view category-wise spread.")
     with extra_right:
@@ -436,7 +442,7 @@ def render_dashboard(data: pd.DataFrame, preview_rows: int = 50):
                 color=alt.Color("correlation:Q", scale=alt.Scale(scheme="redblue", domain=[-1, 1])),
                 tooltip=["feature_x", "feature_y", alt.Tooltip("correlation:Q", format=".2f")]
             )
-            st.altair_chart(_style(heat, 330), use_container_width=True)
+            _alt_show(_style(heat, 330), use_container_width=True)
         else:
             st.info("At least two numeric columns are required for correlation analysis.")
 
@@ -451,7 +457,7 @@ def render_dashboard(data: pd.DataFrame, preview_rows: int = 50):
                 color=alt.Color("category:N", scale=alt.Scale(range=PALETTE), legend=None),
                 tooltip=["category", "records"]
             )
-            st.altair_chart(_style(comp_chart, 320), use_container_width=True)
+            _alt_show(_style(comp_chart, 320), use_container_width=True)
         else:
             st.info("No category column is available for composition analysis.")
     with extra_right2:
@@ -464,7 +470,7 @@ def render_dashboard(data: pd.DataFrame, preview_rows: int = 50):
                 y=alt.Y("column:N", sort="-x", title=None),
                 tooltip=["column", "missing"]
             )
-            st.altair_chart(_style(miss_chart, 320), use_container_width=True)
+            _alt_show(_style(miss_chart, 320), use_container_width=True)
         else:
             st.success("Excellent — no missing values in the filtered data.")
 
@@ -627,7 +633,7 @@ try:                                          # which mode is Streamlit itself i
 except Exception:
     ST_DARK = None
 
-_NATIVE = '[data-testid="stDataFrame"], [data-testid="stVegaLiteChart"], [data-testid="stArrowVegaLiteChart"]'
+_NATIVE = '[data-testid="stDataFrame"]'
 _FLIP = "filter:invert(1) hue-rotate(180deg);"
 if ST_DARK is None:   # unknown -> follow the browser/system setting
     _flip_css = f"@media (prefers-color-scheme: {'light' if APP_DARK else 'dark'}) {{ {_NATIVE} {{ {_FLIP} }} }}"
@@ -639,6 +645,14 @@ else:
 st.markdown(f"""
 <style>
 :root {{ color-scheme:{'dark' if APP_DARK else 'light'}; }}
+/* Streamlit paints its own background over the page: make it transparent so OUR theme colour is always visible */
+html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-testid="stMain"], [data-testid="stMainBlockContainer"],
+.main, [data-testid="stBottom"], [data-testid="stBottomBlockContainer"], [data-testid="stHeader"], [data-testid="stToolbar"] {{ background:transparent !important; }}
+html, body {{ background:{theme['bg']} !important; }}
+[data-testid="stSidebar"], [data-testid="stSidebarContent"] {{ background:{theme['bg']} !important; }}
+[data-testid="stMarkdownContainer"] {{ color:{theme['text']}; }}
+[data-testid="stMarkdownContainer"] code, [data-testid="stCode"], [data-testid="stCode"] pre, [data-testid="stCode"] code, pre {{ background:{theme['panel2']} !important; color:{theme['text']} !important; }}
+[data-testid="stTooltipContent"], [data-testid="stTooltipContent"] * {{ background:{theme['panel2']} !important; color:{theme['text']} !important; }}
 /* labels, captions, alerts, checkboxes, radios, sliders ... always use the theme's text colour */
 [data-testid="stWidgetLabel"], [data-testid="stWidgetLabel"] *,
 [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] *,
@@ -778,7 +792,10 @@ if page == 2:
         if nulls.sum() == 0:
             st.success("🎉 No missing values — your data is complete!")
         else:
-            st.bar_chart(nulls[nulls > 0], color="#f59e0b")
+            _mv = nulls[nulls > 0].rename_axis("column").reset_index(name="missing")
+            _alt_show(_style(alt.Chart(_mv).mark_bar(color="#f59e0b", cornerRadiusEnd=4).encode(
+                x=alt.X("missing:Q", title="Missing cells"), y=alt.Y("column:N", sort="-x", title=None),
+                tooltip=["column", "missing"]), 320))
     st.write("")
     go_next("Next: Clean & Transform →", 3)
 
@@ -962,19 +979,19 @@ if page == 3:
                         hist = pd.DataFrame(
                             {"range": [f"{lo_:.1f} to {hi_:.1f}" for lo_, hi_ in zip(edges[:-1], edges[1:])], "count": counts}
                         )
-                        st.altair_chart(
+                        _alt_show(_style(
                             alt.Chart(hist).mark_bar(color=PALETTE[1]).encode(
                                 x=alt.X("range:N", sort=None, title=x_col), y=alt.Y("count:Q", title="rows"), tooltip=["range", "count"]
-                            ),
-                            use_container_width=True,
-                        )
+                            ), 340))
                     else:
                         st.info(f"A histogram needs a numeric column, but '{x_col}' is text. Pick a number column in X axis, or choose Bar with Y = (count) to see how often each value appears.")
                 elif chart_type == "Scatter":
                     if y_col == "(count)" or x_col not in num_cols:
                         st.info("Scatter needs a numeric X column and a numeric Y column.")
                     else:
-                        st.scatter_chart(df, x=x_col, y=y_col, color=PALETTE[0])
+                        _alt_show(_style(alt.Chart(df[[x_col, y_col]].dropna()).mark_circle(color=PALETTE[0], size=55, opacity=.7).encode(
+                            x=alt.X(f"{x_col}:Q", title=x_col), y=alt.Y(f"{y_col}:Q", title=y_col),
+                            tooltip=[alt.Tooltip(f"{x_col}:Q"), alt.Tooltip(f"{y_col}:Q")]), 340))
                 else:
                     if y_col == "(count)":
                         plot = df[x_col].value_counts().rename_axis("label").reset_index(name="value")
@@ -1002,7 +1019,7 @@ if page == 3:
                         chart = mark.encode(
                             x=alt.X(f"label:{xtype}", title=x_col), y=alt.Y("value:Q", title=_title(y_col)), tooltip=["label", "value"]
                         )
-                    st.altair_chart(chart, use_container_width=True)
+                    _alt_show(_style(chart, 340))
                     if chart_type == "Bar" and total_groups > top_n:
                         st.caption(f"Showing the top {top_n} of {total_groups:,} groups (largest first). Use the 'Show top' slider to see more.")
             except Exception as e:
